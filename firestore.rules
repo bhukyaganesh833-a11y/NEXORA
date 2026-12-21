@@ -1,0 +1,417 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Hardened Security Primitives
+    // ---------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'bhukyaganesh833@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // ---------------------------------------------------------
+    // Entity Validation Blueprints
+    // ---------------------------------------------------------
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.role in ['admin', 'super_admin']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAcquisitionLead(data) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'companyName',
+          'contactName',
+          'businessEmail',
+          'requirements',
+          'leadSource',
+          'consentStatus',
+          'leadStage',
+          'reviewStatus',
+          'humanOutreachApproved',
+          'optedOut',
+          'preferredChannel',
+          'doNotCall',
+          'doNotEmail',
+          'privacyRuleBasis',
+          'meetingStatus',
+          'isSimulated',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'companyName',
+          'contactName',
+          'businessEmail',
+          'phone',
+          'requirements',
+          'leadSource',
+          'consentStatus',
+          'leadStage',
+          'reviewStatus',
+          'reviewedBy',
+          'reviewedAtIso',
+          'humanOutreachApproved',
+          'outreachApprovalNotes',
+          'optedOut',
+          'preferredChannel',
+          'doNotCall',
+          'doNotEmail',
+          'privacyRuleBasis',
+          'externalEventId',
+          'lastReplySummary',
+          'meetingTitle',
+          'meetingScheduledFor',
+          'meetingStatus',
+          'lastOutreachAtIso',
+          'lastOutreachChannel',
+          'isSimulated',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 200
+        && data.contactName is string && data.contactName.size() >= 1 && data.contactName.size() <= 200
+        && data.businessEmail is string && data.businessEmail.size() >= 3 && data.businessEmail.size() <= 254
+        && isValidOptionalString(data, 'phone', 40)
+        && data.requirements is string && data.requirements.size() <= 4000
+        && data.leadSource is string && data.leadSource.size() >= 1 && data.leadSource.size() <= 120
+        && data.consentStatus in ['granted', 'pending_verification', 'opted_out', 'withdrawn']
+        && data.leadStage in ['New', 'Reviewed', 'Contacted', 'Interested', 'Meeting Booked', 'Proposal Sent', 'Won', 'Lost']
+        && data.reviewStatus in ['pending_review', 'approved_for_outreach', 'rejected', 'hold']
+        && isValidOptionalString(data, 'reviewedBy', 200)
+        && isValidOptionalString(data, 'reviewedAtIso', 64)
+        && data.humanOutreachApproved is bool
+        && isValidOptionalString(data, 'outreachApprovalNotes', 1000)
+        && data.optedOut is bool
+        && data.preferredChannel in ['email', 'call', 'either', 'none']
+        && data.doNotCall is bool
+        && data.doNotEmail is bool
+        && data.privacyRuleBasis is string && data.privacyRuleBasis.size() >= 1 && data.privacyRuleBasis.size() <= 200
+        && isValidOptionalString(data, 'externalEventId', 160)
+        && isValidOptionalString(data, 'lastReplySummary', 2000)
+        && isValidOptionalString(data, 'meetingTitle', 200)
+        && isValidOptionalString(data, 'meetingScheduledFor', 100)
+        && data.meetingStatus in ['none', 'scheduled', 'completed', 'cancelled']
+        && isValidOptionalString(data, 'lastOutreachAtIso', 64)
+        && (!('lastOutreachChannel' in data) || data.lastOutreachChannel in ['email', 'call', 'none'])
+        && data.isSimulated is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        // Compliance invariant: opted-out or withdrawn leads can NEVER carry human outreach approval
+        && (
+          !(data.optedOut == true || data.consentStatus in ['opted_out', 'withdrawn'])
+          || data.humanOutreachApproved == false
+        );
+    }
+
+    function isValidOutreachAuditLog(data, leadId) {
+      return data.keys().hasAll([
+          'leadId',
+          'actorUid',
+          'actorEmail',
+          'actionType',
+          'channel',
+          'summary',
+          'humanApproved',
+          'isSimulated',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'leadId',
+          'actorUid',
+          'actorEmail',
+          'actionType',
+          'channel',
+          'summary',
+          'humanApproved',
+          'isSimulated',
+          'createdAt'
+        ])
+        && data.leadId is string && data.leadId == leadId
+        && data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128
+        && data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 254
+        && data.actionType in [
+          'lead_ingested',
+          'admin_reviewed',
+          'human_approval_granted',
+          'human_approval_revoked',
+          'email_dispatched',
+          'call_initiated',
+          'reply_received',
+          'meeting_booked',
+          'opt_out_enforced',
+          'stage_changed',
+          'simulated_event'
+        ]
+        && data.channel in ['system', 'email', 'call', 'webhook', 'meeting']
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1000
+        && data.humanApproved is bool
+        && data.isSimulated is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWebhookEvent(data) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'eventType',
+          'signatureVerified',
+          'signatureMethod',
+          'isSimulated',
+          'payloadSummary',
+          'receivedAtIso',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'eventType',
+          'signatureVerified',
+          'signatureMethod',
+          'isSimulated',
+          'relatedLeadId',
+          'payloadSummary',
+          'receivedAtIso',
+          'createdAt'
+        ])
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.eventType in ['lead', 'reply', 'meeting', 'opt_out']
+        && data.signatureVerified is bool
+        && data.signatureMethod is string && data.signatureMethod.size() >= 1 && data.signatureMethod.size() <= 100
+        && data.isSimulated is bool
+        && isValidOptionalString(data, 'relatedLeadId', 128)
+        && data.payloadSummary is string && data.payloadSummary.size() >= 1 && data.payloadSummary.size() <= 1000
+        && data.receivedAtIso is string && data.receivedAtIso.size() >= 1 && data.receivedAtIso.size() <= 64
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAcquisitionSettings(data) {
+      return data.keys().hasAll([
+          'requireAdminReviewBeforeOutreach',
+          'requireHumanApprovalForEmail',
+          'requireHumanApprovalForCall',
+          'autoRespectOptOuts',
+          'privacyJurisdiction',
+          'updatedByUid',
+          'updatedByEmail',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'requireAdminReviewBeforeOutreach',
+          'requireHumanApprovalForEmail',
+          'requireHumanApprovalForCall',
+          'autoRespectOptOuts',
+          'privacyJurisdiction',
+          'updatedByUid',
+          'updatedByEmail',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.requireAdminReviewBeforeOutreach is bool
+        && data.requireHumanApprovalForEmail is bool
+        && data.requireHumanApprovalForCall is bool
+        && data.autoRespectOptOuts is bool
+        && data.privacyJurisdiction is string && data.privacyJurisdiction.size() >= 1 && data.privacyJurisdiction.size() <= 120
+        && data.updatedByUid is string && data.updatedByUid.size() >= 1 && data.updatedByUid.size() <= 128
+        && data.updatedByEmail is string && data.updatedByEmail.size() >= 3 && data.updatedByEmail.size() <= 254
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function canAccessParentLead(leadId) {
+      return exists(/databases/$(database)/documents/acquisition_leads/$(leadId)) && (
+        isAdmin() ||
+        (isVerifiedUser() && get(/databases/$(database)/documents/acquisition_leads/$(leadId)).data.ownerUid == request.auth.uid)
+      );
+    }
+
+    // ---------------------------------------------------------
+    // Collection Match Rules
+    // ---------------------------------------------------------
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (
+        isAdmin() || (isVerifiedUser() && request.auth.uid == adminUid)
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(adminUid)
+        && isVerifiedUser()
+        && isValidAdminUser(incoming())
+        && incoming().uid == adminUid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(adminUid)
+        && isVerifiedUser()
+        && isValidAdminUser(incoming())
+        && isAdmin()
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role', 'updatedAt']);
+      allow delete: if isValidId(adminUid) && isAdmin() && adminUid != request.auth.uid;
+    }
+
+    match /acquisition_leads/{leadId} {
+      allow get: if isValidId(leadId) && (
+        isAdmin() || (isVerifiedUser() && existing().ownerUid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isVerifiedUser() && existing().ownerUid == request.auth.uid);
+
+      allow create: if isValidId(leadId)
+        && isVerifiedUser()
+        && isValidAcquisitionLead(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isAdmin() || (incoming().reviewStatus == 'pending_review' && incoming().humanOutreachApproved == false));
+
+      allow update: if isValidId(leadId)
+        && isVerifiedUser()
+        && isValidAcquisitionLead(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'companyName',
+            'contactName',
+            'businessEmail',
+            'phone',
+            'requirements',
+            'leadSource',
+            'consentStatus',
+            'leadStage',
+            'reviewStatus',
+            'reviewedBy',
+            'reviewedAtIso',
+            'humanOutreachApproved',
+            'outreachApprovalNotes',
+            'optedOut',
+            'preferredChannel',
+            'doNotCall',
+            'doNotEmail',
+            'privacyRuleBasis',
+            'externalEventId',
+            'lastReplySummary',
+            'meetingTitle',
+            'meetingScheduledFor',
+            'meetingStatus',
+            'lastOutreachAtIso',
+            'lastOutreachChannel',
+            'updatedAt'
+          ]))
+          ||
+          (
+            existing().ownerUid == request.auth.uid
+            && !(existing().leadStage in ['Won', 'Lost'])
+            && incoming().humanOutreachApproved == false
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'requirements',
+              'preferredChannel',
+              'optedOut',
+              'consentStatus',
+              'doNotCall',
+              'doNotEmail',
+              'humanOutreachApproved',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(leadId) && isAdmin();
+
+      match /outreach_logs/{logId} {
+        allow get: if isValidId(leadId) && isValidId(logId) && canAccessParentLead(leadId);
+        allow list: if isValidId(leadId) && canAccessParentLead(leadId);
+        allow create: if isValidId(leadId)
+          && isValidId(logId)
+          && isVerifiedUser()
+          && isValidOutreachAuditLog(incoming(), leadId)
+          && incoming().actorUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && canAccessParentLead(leadId);
+        allow update: if false;
+        allow delete: if isValidId(leadId) && isValidId(logId) && isAdmin();
+      }
+    }
+
+    match /sellbird_webhook_events/{eventId} {
+      allow get: if isValidId(eventId) && (
+        isAdmin() || (isVerifiedUser() && existing().ownerUid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isVerifiedUser() && existing().ownerUid == request.auth.uid);
+      allow create: if isValidId(eventId)
+        && isVerifiedUser()
+        && isValidWebhookEvent(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(eventId) && isAdmin();
+    }
+
+    match /acquisition_settings/{settingId} {
+      allow get: if isValidId(settingId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(settingId)
+        && isAdmin()
+        && isValidAcquisitionSettings(incoming())
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId)
+        && isAdmin()
+        && isValidAcquisitionSettings(incoming())
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'requireAdminReviewBeforeOutreach',
+          'requireHumanApprovalForEmail',
+          'requireHumanApprovalForCall',
+          'autoRespectOptOuts',
+          'privacyJurisdiction',
+          'updatedByUid',
+          'updatedByEmail',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}

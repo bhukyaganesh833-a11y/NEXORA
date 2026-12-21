@@ -1,0 +1,429 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized NEXORA AI administrator record for Client Acquisition oversight.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the administrator.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified administrator email address.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "super_admin"],
+          "description": "Administrative privilege level."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt", "updatedAt"]
+    },
+    "AcquisitionLead": {
+      "title": "AcquisitionLead",
+      "description": "Client acquisition lead with compliance, human approval gates, and 8-stage pipeline tracking.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "UID of the verified user/admin who ingested or owns the record.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "companyName": {
+          "type": "string",
+          "description": "Prospect company name.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "contactName": {
+          "type": "string",
+          "description": "Prospect primary contact name.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "businessEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Prospect business email address.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional business phone number.",
+          "maxLength": 40
+        },
+        "requirements": {
+          "type": "string",
+          "description": "Software project or service requirements described by the prospect.",
+          "maxLength": 4000
+        },
+        "leadSource": {
+          "type": "string",
+          "description": "Origin of the lead (e.g., Sellbird Webhook, Sellbird Reply, Sellbird Meeting, Simulated Test Mode, Manual Intake).",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "consentStatus": {
+          "type": "string",
+          "enum": ["granted", "pending_verification", "opted_out", "withdrawn"],
+          "description": "Compliance and consent status."
+        },
+        "leadStage": {
+          "type": "string",
+          "enum": ["New", "Reviewed", "Contacted", "Interested", "Meeting Booked", "Proposal Sent", "Won", "Lost"],
+          "description": "Current pipeline stage."
+        },
+        "reviewStatus": {
+          "type": "string",
+          "enum": ["pending_review", "approved_for_outreach", "rejected", "hold"],
+          "description": "Admin pre-outreach review state."
+        },
+        "reviewedBy": {
+          "type": "string",
+          "description": "Email or name of the admin who reviewed the prospect.",
+          "maxLength": 200
+        },
+        "reviewedAtIso": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO timestamp of admin review.",
+          "maxLength": 64
+        },
+        "humanOutreachApproved": {
+          "type": "boolean",
+          "description": "Explicit human approval gate required prior to sending emails or initiating calls."
+        },
+        "outreachApprovalNotes": {
+          "type": "string",
+          "description": "Reviewer notes explaining outreach approval or rejection.",
+          "maxLength": 1000
+        },
+        "optedOut": {
+          "type": "boolean",
+          "description": "Whether the prospect has opted out of outreach."
+        },
+        "preferredChannel": {
+          "type": "string",
+          "enum": ["email", "call", "either", "none"],
+          "description": "Contact preference respecting opt-out rules."
+        },
+        "doNotCall": {
+          "type": "boolean",
+          "description": "Respect DNC/call preference."
+        },
+        "doNotEmail": {
+          "type": "boolean",
+          "description": "Respect email opt-out preference."
+        },
+        "privacyRuleBasis": {
+          "type": "string",
+          "description": "Documented lawful basis / privacy compliance note.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "externalEventId": {
+          "type": "string",
+          "description": "Source Sellbird event ID if ingested via webhook.",
+          "maxLength": 160
+        },
+        "lastReplySummary": {
+          "type": "string",
+          "description": "Summary of the latest prospect reply event.",
+          "maxLength": 2000
+        },
+        "meetingTitle": {
+          "type": "string",
+          "description": "Booked meeting title when received from Sellbird meeting event.",
+          "maxLength": 200
+        },
+        "meetingScheduledFor": {
+          "type": "string",
+          "description": "Scheduled meeting date/time string.",
+          "maxLength": 100
+        },
+        "meetingStatus": {
+          "type": "string",
+          "enum": ["none", "scheduled", "completed", "cancelled"],
+          "description": "Status of booked meeting."
+        },
+        "lastOutreachAtIso": {
+          "type": "string",
+          "description": "ISO timestamp of most recent approved outreach.",
+          "maxLength": 64
+        },
+        "lastOutreachChannel": {
+          "type": "string",
+          "enum": ["email", "call", "none"],
+          "description": "Most recent outreach channel used."
+        },
+        "isSimulated": {
+          "type": "boolean",
+          "description": "True only for Simulated Test Mode records."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "companyName",
+        "contactName",
+        "businessEmail",
+        "requirements",
+        "leadSource",
+        "consentStatus",
+        "leadStage",
+        "reviewStatus",
+        "humanOutreachApproved",
+        "optedOut",
+        "preferredChannel",
+        "doNotCall",
+        "doNotEmail",
+        "privacyRuleBasis",
+        "meetingStatus",
+        "isSimulated",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OutreachAuditLog": {
+      "title": "OutreachAuditLog",
+      "description": "Immutable per-lead audit entry for reviews, approvals, outreach actions, replies, meetings, and opt-outs.",
+      "type": "object",
+      "properties": {
+        "leadId": {
+          "type": "string",
+          "description": "Parent lead document ID.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "actorUid": {
+          "type": "string",
+          "description": "UID of user recording the audit entry.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "actorEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Email of user recording the audit entry.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "actionType": {
+          "type": "string",
+          "enum": [
+            "lead_ingested",
+            "admin_reviewed",
+            "human_approval_granted",
+            "human_approval_revoked",
+            "email_dispatched",
+            "call_initiated",
+            "reply_received",
+            "meeting_booked",
+            "opt_out_enforced",
+            "stage_changed",
+            "simulated_event"
+          ]
+        },
+        "channel": {
+          "type": "string",
+          "enum": ["system", "email", "call", "webhook", "meeting"]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "humanApproved": {
+          "type": "boolean"
+        },
+        "isSimulated": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "leadId",
+        "actorUid",
+        "actorEmail",
+        "actionType",
+        "channel",
+        "summary",
+        "humanApproved",
+        "isSimulated",
+        "createdAt"
+      ]
+    },
+    "SellbirdWebhookEvent": {
+      "title": "SellbirdWebhookEvent",
+      "description": "Audit record of processed Sellbird webhook deliveries or simulated webhook events.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["lead", "reply", "meeting", "opt_out"]
+        },
+        "signatureVerified": {
+          "type": "boolean"
+        },
+        "signatureMethod": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "isSimulated": {
+          "type": "boolean"
+        },
+        "relatedLeadId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "payloadSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "receivedAtIso": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "eventType",
+        "signatureVerified",
+        "signatureMethod",
+        "isSimulated",
+        "payloadSummary",
+        "receivedAtIso",
+        "createdAt"
+      ]
+    },
+    "AcquisitionPolicySettings": {
+      "title": "AcquisitionPolicySettings",
+      "description": "Non-secret compliance and human-approval governance settings for Client Acquisition.",
+      "type": "object",
+      "properties": {
+        "requireAdminReviewBeforeOutreach": {
+          "type": "boolean"
+        },
+        "requireHumanApprovalForEmail": {
+          "type": "boolean"
+        },
+        "requireHumanApprovalForCall": {
+          "type": "boolean"
+        },
+        "autoRespectOptOuts": {
+          "type": "boolean"
+        },
+        "privacyJurisdiction": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedByEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "requireAdminReviewBeforeOutreach",
+        "requireHumanApprovalForEmail",
+        "requireHumanApprovalForCall",
+        "autoRespectOptOuts",
+        "privacyJurisdiction",
+        "updatedByUid",
+        "updatedByEmail",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Admin role directory entries."
+    },
+    "/acquisition_leads/{leadId}": {
+      "schema": {
+        "$ref": "#/entities/AcquisitionLead"
+      },
+      "description": "Client acquisition leads with consent, review, approval, and 8-stage pipeline tracking."
+    },
+    "/acquisition_leads/{leadId}/outreach_logs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/OutreachAuditLog"
+      },
+      "description": "Immutable outreach and review audit logs scoped to a parent acquisition lead."
+    },
+    "/sellbird_webhook_events/{eventId}": {
+      "schema": {
+        "$ref": "#/entities/SellbirdWebhookEvent"
+      },
+      "description": "Audit records of processed Sellbird webhook or simulated test events."
+    },
+    "/acquisition_settings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/AcquisitionPolicySettings"
+      },
+      "description": "Non-secret compliance & outreach governance policies."
+    }
+  }
+}
